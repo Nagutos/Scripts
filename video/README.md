@@ -21,15 +21,17 @@ Generates keyframe log files (`_keyframes.log`) for one or multiple videos using
   * Wildcards: `./Keyframes.sh *.mp4`
 
 ### 3. `encode.sh`
-A flexible video/audio encoder wrapping custom `x265`/`x264` builds and `ffmpeg`.
+A flexible video/audio encoder wrapping custom `x265`/`x264` builds, `SvtAv1EncApp` (AV1) and `ffmpeg`.
 * **Inputs:** Standard media files or VapourSynth scripts (`.vpy`, piped through `vspipe`).
 * **Configuration:** Encoder paths default to `~/Softwares/...` and can be overridden via the
-  `X265_PATH` / `X264_PATH` environment variables.
+  `X265_PATH` / `X264_PATH` / `SVTAV1_PATH` environment variables.
 * **Usage:**
   * x265 video: `./encode.sh -v input.mkv`
   * x264 video (animation profile): `./encode.sh -V input.mkv`
+  * AV1 video (SVT-AV1 animation profile, 10-bit, raw `.ivf` to mux with `mkvmerge`): `./encode.sh -1 input.mkv`
+  * Override CRF / preset / add raw encoder options: `./encode.sh -1 -q 24 -p 6 -x "--film-grain 8" input.mkv`
   * Audio Opus / FLAC: `./encode.sh -a input.mkv` / `./encode.sh -A input.mkv`
-  * Combined (video + audio): `./encode.sh -av input.mkv`
+  * Short options combine freely: `./encode.sh -av input.mkv`, `./encode.sh -vV1a input.mkv`
   * Several files at once: `./encode.sh -v ep01.mkv ep02.mkv`
   * `.vpy` scripts carry no audio: audio options are skipped for them.
   * Full options: `./encode.sh --help`
@@ -44,5 +46,5 @@ Plays two videos side-by-side in a single, perfectly synchronized MPV instance (
 * `ffmpeg` / `ffprobe` — most scripts
 * `jq` — for `MKVExtract.sh`
 * `scxvid` — for `Keyframes.sh` *(set the `SCXVID` env var if not in `PATH`)*
-* `x265` / `x264` / `vspipe` — for `encode.sh`
+* `x265` / `x264` / `SvtAv1EncApp` / `vspipe` — for `encode.sh`
 * `mpv` — for `mpv-SideBySide.sh`
