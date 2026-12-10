@@ -28,3 +28,11 @@ Before running a script for the first time, make sure it has execution permissio
 ```bash
 chmod +x path/to/script.sh
 ./path/to/script.sh
+```
+
+## Tests
+End-to-end checks on tiny generated files (needs `ffmpeg`, `mkvtoolnix`, `jq`, `SvtAv1EncApp`, `7z`):
+
+```bash
+tests/run.sh
+```

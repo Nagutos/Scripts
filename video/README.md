@@ -11,7 +11,7 @@ An interactive batch tool to extract tracks (Audio, Subtitles) and attachments (
 * **Usage:** Run the script from inside the folder containing the `.mkv` files.
 
 ### 2. `Keyframes.sh`
-Generates keyframe log files (`_keyframes.log`) for one or multiple videos using `scxvid` and `ffmpeg`.
+Generates keyframe log files (`<video>_keyframes.log`, written next to each video) for one or multiple videos using `scxvid` and `ffmpeg`. Exits with code 1 if any video failed.
 * **Key Feature:** Supports batch processing with error handling.
 * **Configuration:** The `scxvid` binary is auto-detected from `PATH`. Otherwise set it explicitly:
   `SCXVID=/path/to/scxvid ./Keyframes.sh *.mp4`
@@ -30,6 +30,8 @@ A flexible video/audio encoder wrapping custom `x265`/`x264` builds, `SvtAv1EncA
   * x264 video (animation profile): `./encode.sh -V input.mkv`
   * AV1 video (SVT-AV1 animation profile, 10-bit, muxed to `input_av1_muxed.mkv`): `./encode.sh -1 input.mkv`
   * Override CRF / preset / add raw encoder options: `./encode.sh -1 -q 24 -p 6 -x "--film-grain 8" input.mkv`
+    (`-q` / `-p` need a single video encoder per run: each encoder has its own scale)
+  * Colour tags (BT.709 or BT.601 PAL/NTSC) follow the source's tag, or its height when untagged.
   * Audio Opus / FLAC: `./encode.sh -a input.mkv` / `./encode.sh -A input.mkv`
   * Every run ends with an automatic `mkvmerge` mux: each encoded video gets all encoded audio
     (`./encode.sh -va input.mkv` → `input_x265_muxed.mkv`); audio-only runs give `input_muxed.mka`.

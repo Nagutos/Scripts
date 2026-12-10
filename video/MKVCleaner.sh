@@ -13,7 +13,7 @@
 #   Les sélecteurs sont résolus fichier par fichier : les IDs de pistes
 #   peuvent différer d'un épisode à l'autre, ce que le script gère.
 #
-#   Dépendances : mkvtoolnix (mkvmerge >= 9.0), jq
+#   Dépendances : mkvtoolnix (mkvmerge >= 68), jq
 #
 #   Auteur  : Maxime Ryckebusch
 #   Version : 2.0.0
@@ -59,7 +59,7 @@ NO_DEFAULT_SUB=0
 
 # État interne
 TMP_FILE=""
-DEFAULT_FLAG_OPT="--default-track-flag"   # ajusté selon la version de mkvmerge
+declare -A OUT_SEEN=()   # destinations déjà prévues dans --out-dir (anti-écrasement)
 
 COUNT_TOTAL=0
 COUNT_OK=0
@@ -341,6 +341,15 @@ parse_args() {
         [[ "$id" =~ ^[0-9]+(,[0-9]+)*$ ]] || die "--drop-id attend des entiers : '$id'"
     done
 
+    # Une regex invalide ne correspond à rien : avec un --keep-*, toutes les
+    # pistes du type seraient supprimées. On refuse avant de toucher aux fichiers.
+    local re rc
+    for re in "${KEEP_A_NAME[@]}" "${KEEP_A_CODEC[@]}" "${DROP_A_NAME[@]}" "${DROP_A_CODEC[@]}" \
+              "${KEEP_S_NAME[@]}" "${KEEP_S_CODEC[@]}" "${DROP_S_NAME[@]}" "${DROP_S_CODEC[@]}"; do
+        rc=0; [[ "" =~ $re ]] 2>/dev/null || rc=$?
+        ((rc != 2)) || die "Expression régulière invalide : '$re'"
+    done
+
     if ((LIST_ONLY == 0)) && ! has_any_selector; then
         usage >&2
         die "Aucun sélecteur fourni : le script ne saurait quoi faire."
@@ -369,12 +378,6 @@ check_dependencies() {
 "jq introuvable (nécessaire pour analyser les pistes) :
     Arch / CachyOS : sudo pacman -S jq
     Debian/Ubuntu  : sudo apt install jq"
-
-    # --default-track-flag remplace --default-track depuis mkvtoolnix 68.
-    local ver major
-    ver="$(mkvmerge --version | grep -oP 'v\K[0-9]+' | head -n1 || echo 0)"
-    major="${ver:-0}"
-    ((major >= 68)) || DEFAULT_FLAG_OPT="--default-track"
 }
 
 #===============================================================================
@@ -630,7 +633,7 @@ apply_default_flags() {
             [[ "${T_ID[$i]}" == "$id" ]] && { cur="${T_DEFAULT[$i]}"; break; }
         done
         if [[ "$cur" != "$want" ]]; then
-            MKV_ARGS+=("$DEFAULT_FLAG_OPT" "${id}:${want}")
+            MKV_ARGS+=(--default-track-flag "${id}:${want}")
             CHANGED=1
         fi
     done
@@ -670,7 +673,18 @@ process_file() {
         [[ "$dest" -ef "$src" ]] && { err "Destination identique à la source : $base"
                                       COUNT_FAIL=$((COUNT_FAIL + 1)); return; }
         dir="${OUT_DIR%/}"
+        # Deux sources de même nom (dossiers différents, -r) viseraient le même fichier.
+        if [[ -n "${OUT_SEEN[$dest]:-}" ]]; then
+            err "Ignoré — $src : '$dest' est déjà la sortie de ${OUT_SEEN[$dest]}"
+            COUNT_FAIL=$((COUNT_FAIL + 1)); return
+        fi
+        OUT_SEEN["$dest"]="$src"
     else
+        # Un .bak existant est l'original d'un passage précédent : ne jamais l'écraser.
+        if ((BACKUP)) && [[ -e "${src}.bak" ]]; then
+            err "Ignoré — $base : ${base}.bak existe déjà (original d'un passage précédent)"
+            COUNT_FAIL=$((COUNT_FAIL + 1)); return
+        fi
         dest="$src"
         dir="$(dirname -- "$src")"
     fi

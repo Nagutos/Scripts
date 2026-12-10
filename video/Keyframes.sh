@@ -31,20 +31,22 @@ if [[ ! -x "$SCXVID" ]]; then
     exit 1
 fi
 
+failed=0
+
 # Iterate over all arguments passed to the script
 for video in "$@"; do
     
     # Verify that the current argument is an existing regular file
     if [[ ! -f "$video" ]]; then
         echo "Warning: File '$video' not found. Skipping..."
+        failed=1
         continue
     fi
 
-    # Extract the base name of the file using Zsh parameter expansion modifiers:
-    # ':t' (tail) extracts the filename, removing the directory path.
-    # ':r' (root) removes the file extension.
+    # Log next to the video (':r' drops the extension): two videos with the same
+    # name in different folders must not overwrite each other's log.
     base_name="${video:t:r}"
-    output_log="${base_name}_keyframes.log"
+    output_log="${video:r}_keyframes.log"
 
     echo "------------------------------------------------------------"
     echo "Processing video: $video"
@@ -63,9 +65,11 @@ for video in "$@"; do
         echo "[SUCCESS] Keyframes generated for: $base_name"
     else
         echo "[ERROR] Failed to generate keyframes for: $video"
+        failed=1
     fi
 
 done
 
 echo "============================================================"
 echo "Batch processing completed."
+exit $failed

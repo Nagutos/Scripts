@@ -99,7 +99,8 @@ for f in *.mkv; do
         [[ -n "$target_lang" && "$t_lang" != "$target_lang" ]] && continue
 
         # --- Build extraction arguments ---
-        ext=${ext_map[$t_codec]:-"dat"}
+        # Nom exact, sinon famille (A_AAC/MPEG4/LC/SBR -> A_AAC), sinon .dat
+        ext=${ext_map[$t_codec]:-${ext_map[${t_codec%%/*}]:-dat}}
         out="${base}_${t_name}_${t_lang}${delay_tag}.${ext}"
         track_args+=("$t_id:$out")
     done

@@ -16,7 +16,7 @@ NC='\033[0m'
 # ==============================================================================
 # Security: Cleanup on unexpected exit (Ctrl+C, etc.)
 # ==============================================================================
-trap 'echo -e "\n${RED}[!] Process interrupted. Cleaning up temporary files...${NC}"; [ -n "$tmp_dir" ] && [ -d "$tmp_dir" ] && rm -rf "$tmp_dir"; exit 1' INT TERM HUP
+trap 'echo -e "\n${RED}[!] Process interrupted. Cleaning up temporary files...${NC}"; [ -n "$tmp_dir" ] && [ -d "$tmp_dir" ] && rm -rf "$tmp_dir"; [ -n "$part" ] && rm -f "$part"; exit 1' INT TERM HUP
 
 # ==============================================================================
 # Help Menu
@@ -69,6 +69,9 @@ for cbr in "$@"; do
     # Get base name and define output name
     base="${cbr:r}"
     cbz="${base}.cbz"
+    # Écrit dans .part puis renommé une fois vérifié : un arrêt en cours de route
+    # ne laisse jamais un .cbz incomplet (qui serait ensuite ignoré comme « existant »).
+    part="${cbz}.part"
 
     ### Security: Prevent overwriting existing CBZ files
     if [[ -f "$cbz" ]]; then
@@ -102,24 +105,26 @@ for cbr in "$@"; do
     fi
 
     echo -e "  ${CYAN}[2/3]${NC} Compressing to CBZ..."
-    if ! 7z a -tzip "$cbz" "${extracted[@]}" -mx=9 > /dev/null; then
+    rm -f "$part"  # 7z a ajouterait à un .part laissé par un arrêt brutal
+    if ! 7z a -tzip "$part" "${extracted[@]}" -mx=9 > /dev/null; then
         echo -e "  ${RED}[!] Compression failed. Removing incomplete CBZ...${NC}"
-        rm -f "$cbz"
+        rm -f "$part"
         rm -rf "$tmp_dir"
         continue
     fi
 
     ### Security: Test the integrity of the newly created CBZ archive
     echo -e "  ${CYAN}[3/3]${NC} Verifying archive integrity..."
-    if 7z t "$cbz" > /dev/null; then
+    if 7z t "$part" > /dev/null && mv "$part" "$cbz"; then
         echo -e "  ${GREEN}[+] Successfully created:${NC} ${cbz:t}"
     else
         echo -e "  ${RED}[!] Integrity check failed for $cbz${NC}"
-        rm -f "$cbz"
+        rm -f "$part"
     fi
 
     rm -rf "$tmp_dir"
     tmp_dir=""
+    part=""
 done
 
 echo -e "\n${GREEN}Conversion process finished.${NC}"

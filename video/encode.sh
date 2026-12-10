@@ -40,12 +40,42 @@ source_y4m() {
     fi
 }
 
+# Espace couleur de la source : hd (BT.709), pal ou ntsc (BT.601).
+# Lu dans le tag de la source, sinon déduit de la hauteur (>= 720 : hd, 576 : pal).
+# shortcut: les sources HDR / BT.2020 retombent sur hd ; passer -x pour les baliser.
+color_profile() {
+    local input=$1 space="" height
+    if [[ "${input:e}" == "vpy" ]]; then
+        height=$(vspipe --info "$input" 2>/dev/null | awk '/^Height:/ {print $2}')
+    else
+        space=$(ffprobe -v error -select_streams v:0 -show_entries stream=color_space -of csv=p=0 "$input")
+        height=$(ffprobe -v error -select_streams v:0 -show_entries stream=height -of csv=p=0 "$input")
+    fi
+    case "$space" in
+        bt709)     echo hd ;;
+        bt470bg)   echo pal ;;
+        smpte170m) echo ntsc ;;
+        *) if (( ${height:-1080} >= 720 )); then echo hd
+           elif (( height == 576 )); then echo pal
+           else echo ntsc; fi ;;
+    esac
+}
+
+# Options couleur x264/x265 (primaires, transfert, matrice) selon color_profile.
+x26x_color() {
+    case $(color_profile "$1") in
+        hd)   echo --colorprim bt709 --transfer bt709 --colormatrix bt709 ;;
+        pal)  echo --colorprim bt470bg --transfer smpte170m --colormatrix bt470bg ;;
+        ntsc) echo --colorprim smpte170m --transfer smpte170m --colormatrix smpte170m ;;
+    esac
+}
+
 # ${=extra_args} : découpe la chaîne --extra en arguments séparés (zsh).
 encode_x265() {
     local input=$1 output=$2
     echo -e "${BLUE}>>> Encoding Video (x265):${NC} $input"
     source_y4m "$input" | "$X265_PATH" --y4m --preset "${preset:-veryslow}" --crf "${crf:-17}" \
-        --colorprim bt709 --transfer bt709 --colormatrix bt709 --aq-mode 3 --aq-strength 0.8 \
+        ${=$(x26x_color "$input")} --aq-mode 3 --aq-strength 0.8 \
         --psy-rd 1.20 --psy-rdoq 0.10 --output-depth 10 ${=extra_args} -o "$output" -
 }
 
@@ -53,8 +83,8 @@ encode_x265() {
 encode_x264() {
     local input=$1 output=$2
     echo -e "${BLUE}>>> Encoding Video (x264):${NC} $input"
-    source_y4m "$input" | "$X264_PATH" --y4m --tune animation --preset "${preset:-veryslow}" --crf "${crf:-17}" \
-        --colorprim bt709 --transfer bt709 --colormatrix bt709 --aq-mode 3 --aq-strength 0.8 \
+    source_y4m "$input" | "$X264_PATH" --demuxer y4m --tune animation --preset "${preset:-veryslow}" --crf "${crf:-17}" \
+        ${=$(x26x_color "$input")} --aq-mode 3 --aq-strength 0.8 \
         --psy-rd 0.90:0.15 --output-depth 10 ${=extra_args} -o "$output" -
 }
 
@@ -66,12 +96,18 @@ encode_x264() {
 #   tf-strength 1  : filtrage temporel léger, évite le bavage des contours
 #   sharpness 1    : favorise des traits nets
 encode_av1() {
-    local input=$1 output=$2
+    local input=$1 output=$2 color
+    # Codes H.273 : primaires / transfert / matrice.
+    case $(color_profile "$input") in
+        hd)   color=(1 1 1) ;;
+        pal)  color=(5 6 5) ;;
+        ntsc) color=(6 6 6) ;;
+    esac
     echo -e "${BLUE}>>> Encoding Video (AV1 SVT):${NC} $input"
     source_y4m "$input" -pix_fmt yuv420p10le | "$SVTAV1_PATH" -i - --preset "${preset:-3}" --crf "${crf:-22}" \
         --tune 0 --enable-variance-boost 1 --variance-boost-strength 2 --variance-octile 6 \
         --enable-qm 1 --qm-min 8 --tf-strength 1 --sharpness 1 \
-        --color-primaries 1 --transfer-characteristics 1 --matrix-coefficients 1 \
+        --color-primaries $color[1] --transfer-characteristics $color[2] --matrix-coefficients $color[3] \
         ${=extra_args} -b "$output"
 }
 
@@ -107,7 +143,7 @@ show_help() {
     echo -e "\n${CYAN}Options Audio:${NC}"
     echo "  -a, --opus    Encoder l'audio en Opus"
     echo "  -A, --flac    Encoder l'audio en FLAC"
-    echo -e "\n${CYAN}Réglages (s'appliquent aux encodeurs vidéo choisis):${NC}"
+    echo -e "\n${CYAN}Réglages (un seul encodeur vidéo par commande pour -q / -p):${NC}"
     echo "  -q, --crf N        Remplace le CRF par défaut"
     echo "  -p, --preset P     Remplace le preset par défaut"
     echo "  -x, --extra \"...\"  Options brutes ajoutées à la ligne de l'encodeur"
@@ -178,6 +214,16 @@ done
 if (( ${#enc_selected} == 0 )); then
     echo -e "${RED}Erreur : Aucune opération sélectionnée (vidéo et/ou audio).${NC}"
     show_help
+    exit 1
+fi
+
+# -p / -q n'ont pas la même échelle d'un encodeur à l'autre (x265 lit "-p 2"
+# comme veryfast, SVT-AV1 comme un preset lent) : un seul encodeur vidéo à la fois.
+n_video=0
+for enc in "${video_encoders[@]}"; do [[ -n "${enc_selected[$enc]}" ]] && (( n_video++ )); done
+if (( n_video > 1 )) && [[ -n "$crf$preset" ]]; then
+    echo -e "${RED}Erreur : -q / -p ne s'utilisent qu'avec un seul encodeur vidéo (échelles différentes).${NC}"
+    echo "  Lance une commande par encodeur, ex. : enco -v -p slower f.mkv ; enco -1 -p 2 f.mkv"
     exit 1
 fi
 
