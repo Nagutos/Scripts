@@ -89,6 +89,20 @@ else
     skip "scxvid introuvable ($SCX)"
 fi
 
+# --- mpv-SideBySide.sh -------------------------------------------------------
+if command -v mpv >/dev/null; then
+    # Faux mpv : capture une image au lieu d'ouvrir une fenêtre. mpv ne quitte pas
+    # seul avec --lavfi-complex, d'où le timeout.
+    mkdir -p sbs/bin sbs/out && cp src.mkv "sbs/it's a, [x].mkv"
+    printf '#!/bin/sh\nexec %s "$@" --pause=no --frames=1 --vo=image --vo-image-outdir=%s --ao=null\n' \
+        "$(command -v mpv)" "$W/sbs/out" > sbs/bin/mpv && chmod +x sbs/bin/mpv
+    PATH="$W/sbs/bin:$PATH" timeout 10 "$ROOT/video/mpv-SideBySide.sh" "sbs/it's a, [x].mkv" hd.mkv src.mkv >/dev/null 2>&1
+    check "side-by-side : 3 vidéos (sous-titres, nom spécial) -> grille 2x2" \
+        [ "$(ffprobe -v error -show_entries stream=width,height -of csv=p=0 sbs/out/00000001.jpg 2>/dev/null)" = 640,480 ]
+else
+    skip "mpv introuvable"
+fi
+
 # --- cbr_to_cbz.sh -----------------------------------------------------------
 cp "$ROOT/README.md" p1.txt && 7z a -tzip b.cbr p1.txt >/dev/null
 "$ROOT/comics/cbr_to_cbz.sh" b.cbr >/dev/null 2>&1

@@ -43,9 +43,10 @@ A flexible video/audio encoder wrapping custom `x265`/`x264` builds, `SvtAv1EncA
   * Full options: `./encode.sh --help`
 
 ### 4. `mpv-SideBySide.sh`
-Plays two videos side-by-side in a single, perfectly synchronized MPV instance (split-screen).
-* **Key Feature:** Play, pause and seeking stay in sync because both videos share one playback engine.
-* **Usage:** `./mpv-SideBySide.sh video_1.mkv video_2.mkv`
+Plays several videos in a grid inside a single, perfectly synchronized MPV instance.
+* **Key Feature:** 2 to N videos in a grid (2 = side-by-side, 3-4 = 2x2...), all in sync; each tile burns in the first text subtitle track (ASS/SRT) of its own file.
+* **Limits:** subtitles cannot be toggled (burned in), image subs (PGS) are skipped, audio comes from video 1.
+* **Usage:** `./mpv-SideBySide.sh video_1.mkv video_2.mkv [video_3.mkv ...]`
 
 ## 📦 Required Dependencies
 * `mkvtoolnix` (mkvmerge, mkvextract) — for `MKVExtract.sh` and `encode.sh`
