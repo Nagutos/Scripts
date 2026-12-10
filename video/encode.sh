@@ -61,7 +61,7 @@ encode_video_av1() {
     local input=$1
     local output="${input:r}_av1.ivf"
     echo -e "${BLUE}>>> Encoding Video (AV1 SVT):${NC} $input"
-    source_y4m "$input" -pix_fmt yuv420p10le | "$SVTAV1_PATH" -i - --preset "${preset:-4}" --crf "${crf:-22}" \
+    source_y4m "$input" -pix_fmt yuv420p10le | "$SVTAV1_PATH" -i - --preset "${preset:-3}" --crf "${crf:-22}" \
         --tune 0 --enable-variance-boost 1 --variance-boost-strength 2 --variance-octile 6 \
         --enable-qm 1 --qm-min 8 --tf-strength 1 --sharpness 1 \
         --color-primaries 1 --transfer-characteristics 1 --matrix-coefficients 1 \
@@ -89,7 +89,7 @@ show_help() {
     echo -e "\n${CYAN}Options Vidéo:${NC}"
     echo "  -v, --x265    Encoder en x265 (Profil Djatom)            défaut : veryslow / crf 17"
     echo "  -V, --x264    Encoder en x264 (Profil Djatom Animation)  défaut : veryslow / crf 17"
-    echo "  -1, --av1     Encoder en AV1 (SVT-AV1 Animation, .ivf)   défaut : preset 4 / crf 22"
+    echo "  -1, --av1     Encoder en AV1 (SVT-AV1 Animation, .ivf)   défaut : preset 3 / crf 22"
     echo -e "\n${CYAN}Options Audio:${NC}"
     echo "  -a, --opus    Encoder l'audio en Opus"
     echo "  -A, --flac    Encoder l'audio en FLAC"
