@@ -28,9 +28,13 @@ A flexible video/audio encoder wrapping custom `x265`/`x264` builds, `SvtAv1EncA
 * **Usage:**
   * x265 video: `./encode.sh -v input.mkv`
   * x264 video (animation profile): `./encode.sh -V input.mkv`
-  * AV1 video (SVT-AV1 animation profile, 10-bit, raw `.ivf` to mux with `mkvmerge`): `./encode.sh -1 input.mkv`
+  * AV1 video (SVT-AV1 animation profile, 10-bit, muxed to `input_av1_muxed.mkv`): `./encode.sh -1 input.mkv`
   * Override CRF / preset / add raw encoder options: `./encode.sh -1 -q 24 -p 6 -x "--film-grain 8" input.mkv`
   * Audio Opus / FLAC: `./encode.sh -a input.mkv` / `./encode.sh -A input.mkv`
+  * Every run ends with an automatic `mkvmerge` mux: each encoded video gets all encoded audio
+    (`./encode.sh -va input.mkv` → `input_x265_muxed.mkv`); audio-only runs give `input_muxed.mka`.
+    Intermediate files (`.mkv` / `.ivf` / `.opus` / `.flac`) are kept.
+  * Adding an encoder: write `encode_<name>`, then register it in the encoder table at the top of the script — muxing follows.
   * Short options combine freely: `./encode.sh -av input.mkv`, `./encode.sh -vV1a input.mkv`
   * Several files at once: `./encode.sh -v ep01.mkv ep02.mkv`
   * `.vpy` scripts carry no audio: audio options are skipped for them.
@@ -42,7 +46,7 @@ Plays two videos side-by-side in a single, perfectly synchronized MPV instance (
 * **Usage:** `./mpv-SideBySide.sh video_1.mkv video_2.mkv`
 
 ## 📦 Required Dependencies
-* `mkvtoolnix` (mkvmerge, mkvextract) — for `MKVExtract.sh`
+* `mkvtoolnix` (mkvmerge, mkvextract) — for `MKVExtract.sh` and `encode.sh`
 * `ffmpeg` / `ffprobe` — most scripts
 * `jq` — for `MKVExtract.sh`
 * `scxvid` — for `Keyframes.sh` *(set the `SCXVID` env var if not in `PATH`)*
