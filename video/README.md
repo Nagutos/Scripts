@@ -48,6 +48,12 @@ Plays several videos in a grid inside a single, perfectly synchronized MPV insta
 * **Limits:** subtitles cannot be toggled (burned in), image subs (PGS) are skipped, audio comes from video 1.
 * **Usage:** `./mpv-SideBySide.sh video_1.mkv video_2.mkv [video_3.mkv ...]`
 
+### 5. `Screenshots.sh`
+Grabs the same frames from a source and its encodes, as PNGs, for quality comparisons.
+* **Key Feature:** frames chosen automatically: the video is split into N slices and the middle of the longest shot of each slice is kept (mid-shot = B-frames, where encodes differ most). Frame-accurate, same YUV→RGB matrix for every file.
+* **Output:** `screens_<source>/<frame>_<n>_<file>.png`, sorted side by side in any image viewer.
+* **Usage:** `./Screenshots.sh [-n 10] [-o dir] source.mkv encode_1.mkv [encode_2.mkv ...]`
+
 ## 📦 Required Dependencies
 * `mkvtoolnix` (mkvmerge, mkvextract) — for `MKVExtract.sh` and `encode.sh`
 * `ffmpeg` / `ffprobe` — most scripts

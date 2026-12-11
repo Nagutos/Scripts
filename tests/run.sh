@@ -103,6 +103,15 @@ else
     skip "mpv introuvable"
 fi
 
+# --- Screenshots.sh ----------------------------------------------------------
+# 3 plans (coupes à 1 s et 2 s) ; un remux doit donner exactement les mêmes images.
+ffmpeg -loglevel error -f lavfi -i testsrc2=s=320x240:r=24:d=1 -f lavfi -i smptebars=s=320x240:r=24:d=1 -f lavfi -i mandelbrot=s=320x240:r=24 \
+    -filter_complex "[2]trim=duration=1,setpts=PTS-STARTPTS[m];[0][1][m]concat=n=3" -c:v libx264 cuts.mkv
+ffmpeg -loglevel error -i cuts.mkv -c copy cuts_remux.mkv
+"$ROOT/video/Screenshots.sh" -n 3 -o shots cuts.mkv cuts_remux.mkv >/dev/null 2>&1
+check "screenshots : milieu de chaque plan (images 12, 36, 60)" [ "$(ls shots | grep -c _1_)" = 3 -a -f shots/000012_1_cuts.png -a -f shots/000036_2_cuts_remux.png -a -f shots/000060_1_cuts.png ]
+check "screenshots : source et remux identiques à l'image près" cmp -s shots/000036_1_cuts.png shots/000036_2_cuts_remux.png
+
 # --- cbr_to_cbz.sh -----------------------------------------------------------
 cp "$ROOT/README.md" p1.txt && 7z a -tzip b.cbr p1.txt >/dev/null
 "$ROOT/comics/cbr_to_cbz.sh" b.cbr >/dev/null 2>&1
