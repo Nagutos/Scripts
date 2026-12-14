@@ -182,6 +182,10 @@ if command -v ffcuesplitter >/dev/null; then
     cmp -s "${outros[0]}" "${outros[1]}" 2>/dev/null && same=oui || same=non
     check "cuesplitter : conflit de nom -> code 1, les 4 pistes conservées" \
         [ $rc -eq 1 -a "$(find cue/multi -name '*.flac' | wc -l)" -eq 4 -a -f "${outros[0]}" -a -f "${outros[1]}" -a $same = non ]
+
+    mkdir -p cue/upper && ffmpeg -loglevel error -f lavfi -i sine=d=2 cue/upper/album.flac && printf "$cue" > cue/upper/ALBUM.CUE
+    "$ROOT/audio/cuesplitter.sh" cue/upper >/dev/null 2>&1
+    check "cuesplitter : extension .CUE en majuscules traitée" [ ! -e cue/upper/ALBUM.CUE -a "$(ls cue/upper/*.flac | wc -l)" -eq 2 ]
 else
     skip "ffcuesplitter introuvable"
 fi

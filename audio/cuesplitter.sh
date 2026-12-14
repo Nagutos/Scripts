@@ -66,8 +66,9 @@ for dir in "${search_dirs[@]}"; do
         continue
     fi
 
-    # Zsh trick: **/*.cue(N.) recursively finds files, (N) prevents error if empty, (.) ensures it's a file
-    for cue_path in "$dir"/**/*.cue(N.); do
+    # Zsh trick: **/ recurses, (N) prevents error if empty, (.) ensures it's a file.
+    # [cC][uU][eE] : .cue et .CUE (rips anciens), comme ffcuesplitter.
+    for cue_path in "$dir"/**/*.[cC][uU][eE](N.); do
         ((cues_found++))
         
         # Extract directory and filename from path
