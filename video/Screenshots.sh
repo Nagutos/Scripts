@@ -15,7 +15,7 @@ CYAN='\033[1;36m'
 NC='\033[0m'
 
 show_help() {
-    echo -e "${CYAN}Usage:${NC} $0 [-n count] [-o dir] <source> [encode_1 ...]"
+    echo -e "${CYAN}Usage:${NC} $ZSH_ARGZERO [-n count] [-o dir] <source> [encode_1 ...]"
     echo -e "\n${BLUE}Description:${NC}"
     echo -e "  Detects scene cuts in the source, splits the video into <count> equal"
     echo -e "  slices and keeps the middle frame of the longest shot of each slice:"
@@ -49,7 +49,7 @@ done
 
 if [[ $# -lt 1 ]]; then
     echo -e "${RED}Error: You must provide at least the source video.${NC}"
-    echo -e "Run '${CYAN}$0 --help${NC}' for more info."
+    echo -e "Run '${CYAN}$ZSH_ARGZERO --help${NC}' for more info."
     exit 1
 fi
 if [[ ! "$count" =~ ^[1-9][0-9]*$ ]]; then echo -e "${RED}Error: -n needs a positive number.${NC}"; exit 1; fi

@@ -415,7 +415,7 @@ collect_files() {
 #===============================================================================
 # Sondage d'un fichier
 #   Remplit : T_ID T_TYPE T_LANG T_IETF T_NAME T_CODEC T_DEFAULT T_FORCED
-#             META_ATTACH META_CHAPTERS
+#             META_ATTACH META_CHAPTERS META_TAGS
 #===============================================================================
 probe_file() {
     local file="$1" json line
@@ -447,6 +447,7 @@ probe_file() {
 
     META_ATTACH="$(jq -r '(.attachments // []) | length' <<<"$json")"
     META_CHAPTERS="$(jq -r '[(.chapters // [])[].num_entries] | add // 0' <<<"$json")"
+    META_TAGS="$(jq -r '[((.global_tags // []) + (.track_tags // []))[].num_entries] | add // 0' <<<"$json")"
     return 0
 }
 
@@ -593,7 +594,7 @@ build_plan() {
     if ((DROP_CHAPTERS)) && [[ "${META_CHAPTERS:-0}" != "0" ]]; then
         MKV_ARGS+=(--no-chapters); CHANGED=1
     fi
-    if ((DROP_TAGS)); then
+    if ((DROP_TAGS)) && [[ "${META_TAGS:-0}" != "0" ]]; then
         MKV_ARGS+=(--no-global-tags --no-track-tags); CHANGED=1
     fi
 

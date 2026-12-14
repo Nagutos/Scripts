@@ -19,17 +19,19 @@ NC='\033[0m'
 # Help Menu
 # ==============================================================================
 show_help() {
-    echo -e "${CYAN}Usage:${NC} $0 [OPTIONS] [DIRECTORY...]"
+    echo -e "${CYAN}Usage:${NC} $ZSH_ARGZERO [OPTIONS] [DIRECTORY...]"
     echo -e "\n${BLUE}Description:${NC}"
     echo -e "  Splits FLAC audio files into individual tracks using .cue sheets."
     echo -e "  Automatically navigates into subdirectories to ensure relative"
     echo -e "  paths inside .cue files resolve correctly."
     echo -e "  The original FLAC and CUE files are deleted after a successful split."
+    echo -e "  Existing tracks are never overwritten: on a name clash, the new tracks"
+    echo -e "  stay in <cue>_tracks.XXXXXX/ and the run exits with code 1."
     echo -e "\n${BLUE}Options:${NC}"
     echo -e "  -h, --help    Display this help message and exit"
     echo -e "\n${BLUE}Examples:${NC}"
-    echo -e "  $0               (Scans current directory and all subdirectories)"
-    echo -e "  $0 ./MyMusic/    (Scans a specific directory recursively)"
+    echo -e "  $ZSH_ARGZERO               (Scans current directory and all subdirectories)"
+    echo -e "  $ZSH_ARGZERO ./MyMusic/    (Scans a specific directory recursively)"
 }
 
 if [[ "$1" == "-h" || "$1" == "--help" ]]; then
@@ -82,12 +84,34 @@ for dir in "${search_dirs[@]}"; do
             continue
         fi
 
-        # Run the extraction command (-del handles the cleanup automatically)
-        if ffcuesplitter -i "$cue_file" -f flac -ce UTF-8 -del > /dev/null; then  # stderr visible : cause de l'échec
-            echo -e "  ${GREEN}[+] Successfully split & cleaned:${NC} $cue_dir"
-        else
-            echo -e "  ${RED}[!] Failed to split:${NC} $cue_file"
+        # Découpe dans un dossier neuf et vide : ffcuesplitter n'y trouve aucune piste
+        # existante, donc ni question ni écrasement (deux disques avec un « 02 - Outro »
+        # perdaient sinon une piste). Sans -ce : l'encodage du .cue est détecté.
+        out=$(mktemp -d "${cue_file:r}_tracks.XXXXXX") || { failed=1; popd > /dev/null; continue; }
+        ffcuesplitter -i "$cue_file" -f flac -o "$out" -del
+        log="$out/${cue_file:r}.ffcuesplitter.log"
+
+        # ffcuesplitter renvoie 0 même en cas d'erreur ; -del ne supprime le .cue
+        # qu'après un découpage complet : sa présence signale l'échec.
+        if [[ -e "$cue_file" ]]; then
+            echo -e "  ${RED}[!] Failed to split (originals kept):${NC} $cue_file"
+            [[ -f "$log" ]] && mv -n "$log" .
+            rm -rf "$out"
             failed=1
+        else
+            # mv -n n'écrase jamais : une piste déjà présente reste dans $out.
+            for track in "$out"/*.flac(N); do mv -n "$track" .; done
+            left=("$out"/*.flac(N))
+            if (( ${#left} )); then
+                echo -e "  ${RED}[!] Name conflict, tracks kept in:${NC} $cue_dir/$out"
+                printf '      %s\n' "${left[@]:t}"
+                failed=1
+            else
+                # Aucun souci : le log ne sert plus.
+                rm -f "$log"
+                rmdir "$out"
+                echo -e "  ${GREEN}[+] Successfully split & cleaned:${NC} $cue_dir"
+            fi
         fi
 
         # Return to the original directory before the next loop iteration

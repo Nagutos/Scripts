@@ -22,7 +22,7 @@ trap 'echo -e "\n${RED}[!] Process interrupted. Cleaning up temporary files...${
 # Help Menu
 # ==============================================================================
 show_help() {
-    echo -e "${CYAN}Usage:${NC} $0 [OPTIONS] <file1.cbr> [file2.cbr ...]"
+    echo -e "${CYAN}Usage:${NC} $ZSH_ARGZERO [OPTIONS] <file1.cbr> [file2.cbr ...]"
     echo -e "\n${BLUE}Description:${NC}"
     echo -e "  Converts .cbr (RAR-based) comic archives to .cbz (ZIP-based) archives."
     echo -e "  This process ensures maximum compatibility with e-readers."
@@ -31,8 +31,8 @@ show_help() {
     echo -e "\n${BLUE}Requirements:${NC}"
     echo -e "  p7zip (7z) must be installed."
     echo -e "\n${BLUE}Examples:${NC}"
-    echo -e "  $0 \"Spider-Man 01.cbr\""
-    echo -e "  $0 *.cbr"
+    echo -e "  $ZSH_ARGZERO \"Spider-Man 01.cbr\""
+    echo -e "  $ZSH_ARGZERO *.cbr"
 }
 
 # Catch help flags BEFORE any other checks
@@ -52,7 +52,7 @@ fi
 # We can now redirect the user to the --help flag if they make a mistake
 if [[ $# -eq 0 ]]; then
     echo -e "${RED}Error: No CBR files specified.${NC}"
-    echo -e "Run '${CYAN}$0 --help${NC}' for more information."
+    echo -e "Run '${CYAN}$ZSH_ARGZERO --help${NC}' for more information."
     exit 1
 fi
 

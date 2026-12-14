@@ -30,7 +30,7 @@ A flexible video/audio encoder wrapping custom `x265`/`x264` builds, `SvtAv1EncA
   * x264 video (animation profile): `./encode.sh -V input.mkv`
   * AV1 video (SVT-AV1 animation profile, 10-bit, muxed to `input_av1_muxed.mkv`): `./encode.sh -1 input.mkv`
   * Override CRF / preset / add raw encoder options: `./encode.sh -1 -q 24 -p 6 -x "--film-grain 8" input.mkv`
-    (`-q` / `-p` need a single video encoder per run: each encoder has its own scale)
+    (`-q` / `-p` / `-x` need a single video encoder per run: each encoder has its own scale and options)
   * Colour tags (BT.709 or BT.601 PAL/NTSC) follow the source's tag, or its height when untagged.
   * Audio Opus / FLAC: `./encode.sh -a input.mkv` / `./encode.sh -A input.mkv`
   * Every run ends with an automatic `mkvmerge` mux: each encoded video gets all encoded audio
@@ -54,10 +54,16 @@ Grabs the same frames from a source and its encodes, as PNGs, for quality compar
 * **Output:** `screens_<source>/<frame>_<n>_<file>.png`, sorted side by side in any image viewer.
 * **Usage:** `./Screenshots.sh [-n 10] [-o dir] source.mkv encode_1.mkv [encode_2.mkv ...]`
 
+### 6. `MKVCleaner.sh`
+Removes audio / subtitle tracks from `.mkv` files without re-encoding (mkvmerge remux), file by file.
+* **Selectors:** keep or drop by language (`fr` = `fre` = `fra`), track name or codec (regex), or track ID; also default flags, attachments, chapters, tags.
+* **Safety:** `-l` lists tracks, `-n` simulates, `-b` keeps the original as `.bak`, `-o dir` writes elsewhere.
+* **Usage:** `./MKVCleaner.sh . -l` then e.g. `./MKVCleaner.sh . --keep-audio-lang jpn --keep-sub-lang fre -n`. Full options: `./MKVCleaner.sh --help`
+
 ## 📦 Required Dependencies
-* `mkvtoolnix` (mkvmerge, mkvextract) — for `MKVExtract.sh` and `encode.sh`
+* `mkvtoolnix` (mkvmerge, mkvextract) — for `MKVExtract.sh`, `MKVCleaner.sh` and `encode.sh`
 * `ffmpeg` / `ffprobe` — most scripts
-* `jq` — for `MKVExtract.sh`
+* `jq` — for `MKVExtract.sh` and `MKVCleaner.sh`
 * `scxvid` — for `Keyframes.sh` *(set the `SCXVID` env var if not in `PATH`)*
 * `x265` / `x264` / `SvtAv1EncApp` / `vspipe` — for `encode.sh`
 * `mpv` — for `mpv-SideBySide.sh`

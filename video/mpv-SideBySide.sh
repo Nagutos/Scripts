@@ -14,7 +14,7 @@ CYAN='\033[1;36m'
 NC='\033[0m'
 
 show_help() {
-    echo -e "${CYAN}Usage:${NC} $0 <video_1> <video_2> [video_3 ...]"
+    echo -e "${CYAN}Usage:${NC} $ZSH_ARGZERO <video_1> <video_2> [video_3 ...]"
     echo -e "\n${BLUE}Description:${NC}"
     echo -e "  Launches MPV to compare 2 or more videos in a grid (2 = side-by-side,"
     echo -e "  3-4 = 2x2, 5-6 = 3x2...). Play, pause and seeking are perfectly"
@@ -39,7 +39,7 @@ done
 
 if [[ $# -lt 2 ]]; then
     echo -e "${RED}Error: You must provide at least two video files.${NC}"
-    echo -e "Run '${CYAN}$0 --help${NC}' for more info."
+    echo -e "Run '${CYAN}$ZSH_ARGZERO --help${NC}' for more info."
     exit 1
 fi
 

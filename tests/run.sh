@@ -80,6 +80,11 @@ cp src.mkv dflt.mkv
 $C dflt.mkv --default-audio ger -y >/dev/null 2>&1
 check "cleaner --default-audio absente : drapeaux intacts" [ "$(defaults dflt.mkv)" = "$(defaults src.mkv)" ]
 
+cp src.mkv tags.mkv
+$C tags.mkv --drop-tags -y >/dev/null 2>&1; ino=$(stat -c %i tags.mkv)
+$C tags.mkv --drop-tags -y >/dev/null 2>&1
+check "cleaner --drop-tags : 2e passage sans réécriture" [ "$(stat -c %i tags.mkv)" = "$ino" -a "$(mkvmerge -J tags.mkv | jq '[(.global_tags + .track_tags)[].num_entries] | add // 0')" = 0 ]
+
 mkdir tmpl && cp src.mkv tmpl/ep.mkv && echo partiel > tmpl/.ep.mkv.remux.123.tmp.mkv
 $C tmpl --drop-audio-lang fre -y >/dev/null 2>&1
 check "cleaner : temporaire de remux orphelin ignoré" [ $? -eq 0 ]
@@ -161,9 +166,22 @@ if command -v ffcuesplitter >/dev/null; then
     printf "$cue" > cue/ok/album.cue
     echo "pas du flac" > cue/bad/album.flac; printf "$cue" > cue/bad/album.cue
     "$ROOT/audio/cuesplitter.sh" cue/ok >/dev/null 2>&1
-    check "cuesplitter : 2 pistes, originaux supprimés" [ "$(find cue/ok -name '*.flac' | wc -l)" -eq 2 -a ! -e cue/ok/album.flac -a ! -e cue/ok/album.cue ]
+    # Rien d'autre que les 2 pistes : originaux, log et dossier de travail supprimés.
+    check "cuesplitter : 2 pistes, originaux et log supprimés" [ "$(ls -A cue/ok | wc -l)" -eq 2 -a "$(ls cue/ok/*.flac | wc -l)" -eq 2 ]
     "$ROOT/audio/cuesplitter.sh" cue/bad >/dev/null 2>&1; rc=$?
     check "cuesplitter : échec -> code 1, originaux conservés" [ $rc -eq 1 -a -f cue/bad/album.flac -a -f cue/bad/album.cue ]
+
+    # Deux disques dans un dossier, même « 02 - Outro » : aucune piste perdue ni écrasée.
+    mkdir -p cue/multi
+    ffmpeg -loglevel error -f lavfi -i sine=f=300:d=2 cue/multi/d1.flac
+    ffmpeg -loglevel error -f lavfi -i sine=f=600:d=2 cue/multi/d2.flac
+    printf "${cue//album/d1}" | sed 's/"Un"/"Intro"/; s/"Deux"/"Outro"/' > cue/multi/d1.cue
+    printf "${cue//album/d2}" | sed 's/"Un"/"Prelude"/; s/"Deux"/"Outro"/' > cue/multi/d2.cue
+    "$ROOT/audio/cuesplitter.sh" cue/multi </dev/null >/dev/null 2>&1; rc=$?
+    outros=(cue/multi/"02 - Outro.flac" cue/multi/d2_tracks.*/"02 - Outro.flac")
+    cmp -s "${outros[0]}" "${outros[1]}" 2>/dev/null && same=oui || same=non
+    check "cuesplitter : conflit de nom -> code 1, les 4 pistes conservées" \
+        [ $rc -eq 1 -a "$(find cue/multi -name '*.flac' | wc -l)" -eq 4 -a -f "${outros[0]}" -a -f "${outros[1]}" -a $same = non ]
 else
     skip "ffcuesplitter introuvable"
 fi
