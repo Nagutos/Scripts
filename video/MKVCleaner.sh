@@ -395,7 +395,8 @@ collect_files() {
         else
             local -a find_args=("$target")
             ((RECURSIVE)) || find_args+=(-maxdepth 1)
-            find_args+=(-type f -iname "$PATTERN" -print0)
+            # Exclut les temporaires de remux laissés par un arrêt brutal (kill -9, coupure).
+            find_args+=(-type f -iname "$PATTERN" ! -name '.*.remux.*.tmp.mkv' -print0)
             mapfile -d '' -t found < <(find "${find_args[@]}" | sort -z)
         fi
 

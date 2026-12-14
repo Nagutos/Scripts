@@ -143,7 +143,7 @@ show_help() {
     echo -e "\n${CYAN}Options Audio:${NC}"
     echo "  -a, --opus    Encoder l'audio en Opus"
     echo "  -A, --flac    Encoder l'audio en FLAC"
-    echo -e "\n${CYAN}Réglages (un seul encodeur vidéo par commande pour -q / -p):${NC}"
+    echo -e "\n${CYAN}Réglages (un seul encodeur vidéo par commande pour -q / -p / -x):${NC}"
     echo "  -q, --crf N        Remplace le CRF par défaut"
     echo "  -p, --preset P     Remplace le preset par défaut"
     echo "  -x, --extra \"...\"  Options brutes ajoutées à la ligne de l'encodeur"
@@ -217,12 +217,12 @@ if (( ${#enc_selected} == 0 )); then
     exit 1
 fi
 
-# -p / -q n'ont pas la même échelle d'un encodeur à l'autre (x265 lit "-p 2"
+# -p / -q / -x n'ont pas la même échelle ni les mêmes options d'un encodeur à l'autre (x265 lit "-p 2"
 # comme veryfast, SVT-AV1 comme un preset lent) : un seul encodeur vidéo à la fois.
 n_video=0
 for enc in "${video_encoders[@]}"; do [[ -n "${enc_selected[$enc]}" ]] && (( n_video++ )); done
-if (( n_video > 1 )) && [[ -n "$crf$preset" ]]; then
-    echo -e "${RED}Erreur : -q / -p ne s'utilisent qu'avec un seul encodeur vidéo (échelles différentes).${NC}"
+if (( n_video > 1 )) && [[ -n "$crf$preset$extra_args" ]]; then
+    echo -e "${RED}Erreur : -q / -p / -x ne s'utilisent qu'avec un seul encodeur vidéo (échelles et options différentes).${NC}"
     echo "  Lance une commande par encodeur, ex. : enco -v -p slower f.mkv ; enco -1 -p 2 f.mkv"
     exit 1
 fi

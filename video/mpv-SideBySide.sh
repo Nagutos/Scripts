@@ -63,6 +63,9 @@ tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 
 echo -e "${BLUE}>>> Launching ${n}-video comparison (${cols}x${rows} grid)...${NC}"
 graph="" stack="" layout=""
+# mpv numérote les pistes vidéo de tous les fichiers à la suite, couvertures jointes
+# comprises : la vidéo du fichier i est la 1re de son bloc, pas forcément [vid$i].
+vid=1
 for i in {1..$n}; do
     f="${@[$i]}"
     chain="scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:-1:-1,setsar=1"
@@ -77,7 +80,8 @@ for i in {1..$n}; do
         "") ;;
         *) sub="image subs, not supported" ;;
     esac
-    graph+="[vid${i}]${chain}[v${i}];"
+    graph+="[vid${vid}]${chain}[v${i}];"
+    (( vid += $(ffprobe -v error -select_streams v -show_entries stream=index -of csv=p=0 "$f" | wc -l) ))
     stack+="[v${i}]"
     layout+="$(( (i - 1) % cols * W ))_$(( (i - 1) / cols * H ))|"
     echo -e "  ${CYAN}[$i]${NC} ${f:t}  (subs: $sub)"

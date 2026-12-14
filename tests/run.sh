@@ -55,6 +55,8 @@ fi
 
 $E -v1 -p 2 src.mkv >/dev/null 2>&1
 check "encode -v1 -p 2 : refusé (échelles de preset différentes)" [ $? -eq 1 ]
+$E -v1 -x "--film-grain 8" src.mkv >/dev/null 2>&1
+check "encode -v1 -x : refusé (options propres à un encodeur)" [ $? -eq 1 ]
 
 # --- MKVCleaner.sh -----------------------------------------------------------
 C="$ROOT/video/MKVCleaner.sh"
@@ -77,6 +79,10 @@ defaults() { mkvmerge -J "$1" | jq -c '[.tracks[].properties.default_track]'; }
 cp src.mkv dflt.mkv
 $C dflt.mkv --default-audio ger -y >/dev/null 2>&1
 check "cleaner --default-audio absente : drapeaux intacts" [ "$(defaults dflt.mkv)" = "$(defaults src.mkv)" ]
+
+mkdir tmpl && cp src.mkv tmpl/ep.mkv && echo partiel > tmpl/.ep.mkv.remux.123.tmp.mkv
+$C tmpl --drop-audio-lang fre -y >/dev/null 2>&1
+check "cleaner : temporaire de remux orphelin ignoré" [ $? -eq 0 ]
 
 mkdir up && cp src.mkv up/X.MKV
 $C up --drop-audio-lang fre -y >/dev/null 2>&1
@@ -114,6 +120,15 @@ if command -v mpv >/dev/null; then
     PATH="$W/sbs/bin:$PATH" timeout 10 "$ROOT/video/mpv-SideBySide.sh" "sbs/it's a, [x].mkv" hd.mkv src.mkv >/dev/null 2>&1
     check "side-by-side : 3 vidéos (sous-titres, nom spécial) -> grille 2x2" \
         [ "$(ffprobe -v error -show_entries stream=width,height -of csv=p=0 sbs/out/00000001.jpg 2>/dev/null)" = 640,480 ]
+    # Couverture jointe à la vidéo 1 : la tuile 2 doit rester la vidéo 2 (mires), pas la couverture rouge.
+    rm -f sbs/out/*
+    ffmpeg -loglevel error -f lavfi -i color=red:s=64x64 -frames:v 1 cover.jpg
+    ffmpeg -loglevel error -f lavfi -i smptebars=s=320x240:r=24:d=1 -c:v libx264 bars.mkv
+    mkvmerge -q -o cov.mkv --attachment-mime-type image/jpeg --attach-file cover.jpg hd.mkv
+    PATH="$W/sbs/bin:$PATH" timeout 10 "$ROOT/video/mpv-SideBySide.sh" cov.mkv bars.mkv >/dev/null 2>&1
+    rgb=$(ffmpeg -loglevel error -i sbs/out/00000001.jpg -vf "crop=320:240:320:0,scale=1:1" -f rawvideo -pix_fmt rgb24 - | od -An -tu1 |
+        awk '{ print ($1 > 200 && $2 < 40 && $3 < 40) ? "rouge" : "autre" }')
+    check "side-by-side : couverture jointe ignorée (tuile 2 = vidéo 2)" [ "$rgb" = autre ]
 else
     skip "mpv introuvable"
 fi
