@@ -56,6 +56,7 @@ fi
 
 echo -e "${BLUE}>>> Starting CUE scanning...${NC}"
 cues_found=0
+failed=0
 
 for dir in "${search_dirs[@]}"; do
     if [[ ! -d "$dir" ]]; then
@@ -77,14 +78,16 @@ for dir in "${search_dirs[@]}"; do
         # Skip this file if we cannot enter the directory (avoids running in the wrong place).
         if ! pushd "$cue_dir" > /dev/null; then
             echo -e "  ${RED}[!] Cannot access directory:${NC} $cue_dir"
+            failed=1
             continue
         fi
 
         # Run the extraction command (-del handles the cleanup automatically)
-        if ffcuesplitter -i "$cue_file" -f flac -ce UTF-8 -del > /dev/null 2>&1; then
+        if ffcuesplitter -i "$cue_file" -f flac -ce UTF-8 -del > /dev/null; then  # stderr visible : cause de l'échec
             echo -e "  ${GREEN}[+] Successfully split & cleaned:${NC} $cue_dir"
         else
             echo -e "  ${RED}[!] Failed to split:${NC} $cue_file"
+            failed=1
         fi
 
         # Return to the original directory before the next loop iteration
@@ -98,3 +101,4 @@ if [[ $cues_found -eq 0 ]]; then
 else
      echo -e "\n${GREEN}Finished processing $cues_found .cue file(s).${NC}"
 fi
+exit $failed

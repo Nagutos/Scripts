@@ -59,10 +59,12 @@ fi
 # ==============================================================================
 # Main Processing Loop
 # ==============================================================================
+failed=0
 for cbr in "$@"; do
     # Ensure the file exists and has a .cbr extension
     if [[ ! -f "$cbr" ]]; then
         echo -e "${RED}Warning: '$cbr' not found. Skipping...${NC}"
+        failed=1
         continue
     fi
 
@@ -86,12 +88,14 @@ for cbr in "$@"; do
     ### Security: Ensure the temp dir was actually created
     if [[ ! -d "$tmp_dir" ]]; then
         echo -e "${RED}Critical Error: Failed to create temporary directory. Aborting for this file.${NC}"
+        failed=1
         continue
     fi
 
     echo -e "  ${CYAN}[1/3]${NC} Extracting archive..."
     if ! 7z x "$cbr" -o"$tmp_dir" -y > /dev/null; then
         echo -e "  ${RED}[!] Extraction failed for $cbr${NC}"
+        failed=1
         rm -rf "$tmp_dir"
         continue
     fi
@@ -100,6 +104,7 @@ for cbr in "$@"; do
     extracted=("$tmp_dir/"*(DN))
     if [[ ${#extracted[@]} -eq 0 ]]; then
         echo -e "  ${RED}[!] Archive is empty: $cbr${NC}"
+        failed=1
         rm -rf "$tmp_dir"
         continue
     fi
@@ -110,6 +115,7 @@ for cbr in "$@"; do
         echo -e "  ${RED}[!] Compression failed. Removing incomplete CBZ...${NC}"
         rm -f "$part"
         rm -rf "$tmp_dir"
+        failed=1
         continue
     fi
 
@@ -119,6 +125,7 @@ for cbr in "$@"; do
         echo -e "  ${GREEN}[+] Successfully created:${NC} ${cbz:t}"
     else
         echo -e "  ${RED}[!] Integrity check failed for $cbz${NC}"
+        failed=1
         rm -f "$part"
     fi
 
@@ -128,3 +135,4 @@ for cbr in "$@"; do
 done
 
 echo -e "\n${GREEN}Conversion process finished.${NC}"
+exit $failed

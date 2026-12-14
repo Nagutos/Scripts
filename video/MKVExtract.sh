@@ -47,6 +47,7 @@ ext_map=(
 # ==============================================================================
 # Main Processing Loop
 # ==============================================================================
+failed=0
 for f in *.mkv; do
     # Skip if no mkv files are found (prevents literal '*.mkv' loop)
     [[ -e "$f" ]] || continue
@@ -101,14 +102,16 @@ for f in *.mkv; do
         # --- Build extraction arguments ---
         # Nom exact, sinon famille (A_AAC/MPEG4/LC/SBR -> A_AAC), sinon .dat
         ext=${ext_map[$t_codec]:-${ext_map[${t_codec%%/*}]:-dat}}
-        out="${base}_${t_name}_${t_lang}${delay_tag}.${ext}"
+        # L'ID évite que deux pistes sans nom, même langue et même codec visent le même fichier.
+        out="${base}_${t_id}_${t_name}_${t_lang}${delay_tag}.${ext}"
         track_args+=("$t_id:$out")
     done
 
     # Execute batched track extraction
     if [[ ${#track_args[@]} -gt 0 ]]; then
         echo -e "  ${GREEN}[+]${NC} Extracting tracks..."
-        mkvextract "$f" tracks "${track_args[@]}" > /dev/null
+        mkvextract "$f" tracks "${track_args[@]}" > /dev/null ||
+            { echo -e "  ${RED}[!]${NC} mkvextract failed (tracks): $f"; failed=1; }
     else
         echo -e "  ${GRAY}[-]${NC} No tracks matched the filter criteria."
     fi
@@ -142,10 +145,16 @@ for f in *.mkv; do
         # Execute batched font extraction
         if [[ ${#attach_args[@]} -gt 0 ]]; then
             echo -e "  ${GREEN}[+]${NC} Extracting queued fonts..."
-            mkvextract "$f" attachments "${attach_args[@]}" > /dev/null
+            mkvextract "$f" attachments "${attach_args[@]}" > /dev/null ||
+                { echo -e "  ${RED}[!]${NC} mkvextract failed (fonts): $f"; failed=1; }
         fi
     fi
 
 done
 
-echo -e "\n${GREEN}Extraction process successfully completed!${NC}"
+if (( failed )); then
+    echo -e "\n${RED}Extraction finished with errors.${NC}"
+else
+    echo -e "\n${GREEN}Extraction process successfully completed!${NC}"
+fi
+exit $failed

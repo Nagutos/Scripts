@@ -29,11 +29,13 @@ show_help() {
 }
 
 count=10 out=""
+# Une option sans valeur bloquerait shift 2 (boucle infinie) : on la refuse.
+need_value() { [[ -n "$2" ]] || { echo -e "${RED}Error: $1 needs a value.${NC}"; exit 1; } }
 while [[ "$1" == -* ]]; do
     case "$1" in
         -h|--help) show_help; exit 0 ;;
-        -n) count=$2; shift 2 ;;
-        -o) out=$2; shift 2 ;;
+        -n) need_value "$1" "$2"; count=$2; shift 2 ;;
+        -o) need_value "$1" "$2"; out=$2; shift 2 ;;
         *) echo -e "${RED}Error: unknown option '$1'.${NC}"; exit 1 ;;
     esac
 done

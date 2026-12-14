@@ -73,10 +73,25 @@ check "cleaner -b : un .bak existant n'est jamais écrasé" [ $rc -eq 1 -a "$(tr
 $C a b -r --drop-audio-lang fre -y -o out2 >/dev/null 2>&1; rc=$?
 check "cleaner -r -o : deux x.mkv -> le second est refusé" [ $rc -eq 1 -a -f out2/x.mkv ]
 
+defaults() { mkvmerge -J "$1" | jq -c '[.tracks[].properties.default_track]'; }
+cp src.mkv dflt.mkv
+$C dflt.mkv --default-audio ger -y >/dev/null 2>&1
+check "cleaner --default-audio absente : drapeaux intacts" [ "$(defaults dflt.mkv)" = "$(defaults src.mkv)" ]
+
+mkdir up && cp src.mkv up/X.MKV
+$C up --drop-audio-lang fre -y >/dev/null 2>&1
+check "cleaner : extension .MKV en majuscules traitée" [ "$(tracks up/X.MKV)" = '["video:und","audio:jpn","subtitles:eng"]' ]
+
 # --- MKVExtract.sh -----------------------------------------------------------
 mkdir ex && cp src.mkv ex/ && (cd ex && printf 'y\nn\nn\njpn\n' | "$ROOT/video/MKVExtract.sh" >/dev/null 2>&1)
 # Le nom peut porter un _DELAY_ (décalage de l'encodeur AAC) : on vérifie langue et extension.
-check "extract : audio jpn seul, en .aac" [ "$(cd ex && ls *.aac 2>/dev/null | wc -l)" -eq 1 -a -n "$(cd ex && ls src_no_name_jpn*.aac 2>/dev/null)" ]
+check "extract : audio jpn seul, en .aac" [ "$(cd ex && ls *.aac 2>/dev/null | wc -l)" -eq 1 -a -n "$(cd ex && ls src_1_no_name_jpn*.aac 2>/dev/null)" ]
+
+# Deux pistes jpn sans nom, même codec : un fichier chacune (l'ID dans le nom).
+mkdir ex2 && ffmpeg -loglevel error -f lavfi -i testsrc2=s=160x120:r=24:d=1 -f lavfi -i sine=d=1 -f lavfi -i sine=f=880:d=1 \
+    -map 0 -map 1 -map 2 -c:v libx264 -c:a aac -metadata:s:a:0 language=jpn -metadata:s:a:1 language=jpn ex2/d.mkv
+(cd ex2 && printf 'y\nn\nn\n\n' | "$ROOT/video/MKVExtract.sh" >/dev/null 2>&1)
+check "extract : deux pistes homonymes -> deux fichiers" [ "$(cd ex2 && ls *.aac | wc -l)" -eq 2 ]
 
 # --- Keyframes.sh ------------------------------------------------------------
 SCX="${SCXVID:-$(command -v scxvid 2>/dev/null || echo "$HOME/Softwares/SCXvid-standalone/scxvid")}"
@@ -112,10 +127,31 @@ ffmpeg -loglevel error -i cuts.mkv -c copy cuts_remux.mkv
 check "screenshots : milieu de chaque plan (images 12, 36, 60)" [ "$(ls shots | grep -c _1_)" = 3 -a -f shots/000012_1_cuts.png -a -f shots/000036_2_cuts_remux.png -a -f shots/000060_1_cuts.png ]
 check "screenshots : source et remux identiques à l'image près" cmp -s shots/000036_1_cuts.png shots/000036_2_cuts_remux.png
 
+timeout 5 "$ROOT/video/Screenshots.sh" -n >/dev/null 2>&1; rc=$?
+check "screenshots -n sans valeur : refusé (pas de boucle infinie)" [ $rc -eq 1 ]
+
 # --- cbr_to_cbz.sh -----------------------------------------------------------
 cp "$ROOT/README.md" p1.txt && 7z a -tzip b.cbr p1.txt >/dev/null
 "$ROOT/comics/cbr_to_cbz.sh" b.cbr >/dev/null 2>&1
 check "cbr_to_cbz : .cbz créé, aucun .part restant" [ -f b.cbz -a ! -e b.cbz.part ]
+"$ROOT/comics/cbr_to_cbz.sh" absent.cbr >/dev/null 2>&1
+check "cbr_to_cbz : code 1 si un fichier manque" [ $? -eq 1 ]
+
+# --- cuesplitter.sh ----------------------------------------------------------
+# Le script supprime les originaux (-del) : vérifier qu'ils ne partent qu'après un découpage réussi.
+if command -v ffcuesplitter >/dev/null; then
+    cue='FILE "album.flac" WAVE\n  TRACK 01 AUDIO\n    TITLE "Un"\n    INDEX 01 00:00:00\n  TRACK 02 AUDIO\n    TITLE "Deux"\n    INDEX 01 00:01:00\n'
+    mkdir -p cue/ok cue/bad
+    ffmpeg -loglevel error -f lavfi -i sine=d=2 cue/ok/album.flac
+    printf "$cue" > cue/ok/album.cue
+    echo "pas du flac" > cue/bad/album.flac; printf "$cue" > cue/bad/album.cue
+    "$ROOT/audio/cuesplitter.sh" cue/ok >/dev/null 2>&1
+    check "cuesplitter : 2 pistes, originaux supprimés" [ "$(find cue/ok -name '*.flac' | wc -l)" -eq 2 -a ! -e cue/ok/album.flac -a ! -e cue/ok/album.cue ]
+    "$ROOT/audio/cuesplitter.sh" cue/bad >/dev/null 2>&1; rc=$?
+    check "cuesplitter : échec -> code 1, originaux conservés" [ $rc -eq 1 -a -f cue/bad/album.flac -a -f cue/bad/album.cue ]
+else
+    skip "ffcuesplitter introuvable"
+fi
 
 echo; ((fails == 0)) && echo "Tous les tests passent." || echo "$fails échec(s)."
 exit $((fails > 0))

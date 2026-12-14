@@ -143,8 +143,7 @@ ${C_BOLD}MÉTADONNÉES${C_RESET}
     --drop-tags             Supprime les tags globaux et de pistes.
 
 ${C_BOLD}OPTIONS${C_RESET}
-    -d, --dir <chemin>      Ajoute une cible (équivaut à un argument positionnel)
-    -p, --pattern <glob>    Motif des fichiers                (défaut : *.mkv)
+    -p, --pattern <glob>    Motif des fichiers, sans casse    (défaut : *.mkv)
                             Ignoré pour les cibles qui sont des fichiers.
     -r, --recursive         Parcourt les sous-répertoires
     -o, --out-dir <chemin>  Écrit les résultats ici au lieu de remplacer
@@ -303,7 +302,6 @@ parse_args() {
             --default-sub)      need_value "$1" "${2:-}"; DEFAULT_SUB="$2";   shift ;;
             --no-default-sub)   NO_DEFAULT_SUB=1 ;;
 
-            -d|--dir)           need_value "$1" "${2:-}"; TARGETS+=("$2"); shift ;;
             -p|--pattern)       need_value "$1" "${2:-}"; PATTERN="$2"; shift ;;
             -o|--out-dir)       need_value "$1" "${2:-}"; OUT_DIR="$2"; shift ;;
             -r|--recursive)     RECURSIVE=1 ;;
@@ -397,7 +395,7 @@ collect_files() {
         else
             local -a find_args=("$target")
             ((RECURSIVE)) || find_args+=(-maxdepth 1)
-            find_args+=(-type f -name "$PATTERN" -print0)
+            find_args+=(-type f -iname "$PATTERN" -print0)
             mapfile -d '' -t found < <(find "${find_args[@]}" | sort -z)
         fi
 
@@ -622,7 +620,11 @@ apply_default_flags() {
                 fi
             done
         done
-        [[ -n "$chosen" ]] || warn "  Aucune piste conservée en '$target' pour le drapeau par défaut."
+        # Langue absente : on ne touche pas aux drapeaux (sauf --no-default-sub demandé).
+        if [[ -z "$chosen" ]]; then
+            warn "  Aucune piste conservée en '$target' : drapeaux par défaut laissés tels quels."
+            [[ "$clear_all" == "1" ]] || return 0
+        fi
     fi
 
     for id in "${kept[@]}"; do
